@@ -22,6 +22,8 @@ pub const CORE: &[&str] = &[
     "execute",
     "list_commands",
     "render",
+    // Only when configured (--plans-dir): the core list keeps what `all` offers.
+    "list_plans",
 ];
 
 /// The meta tools, which `tool_call` refuses to run.

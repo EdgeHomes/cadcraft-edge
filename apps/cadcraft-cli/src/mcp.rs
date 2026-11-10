@@ -13,6 +13,18 @@ pub(crate) fn mcp(a: &McpArgs) -> Result {
         },
         McpTarget::Headless => Box::new(cadcraft_mcp::Headless::default()),
     };
+    // Before the working directory changes to --root: relative paths are the caller's.
+    let plans = match &a.plans_dir {
+        Some(d) => {
+            let d = home_relative(d);
+            let dir =
+                std::fs::canonicalize(&d).map_err(|e| CliError::Root(format!("--plans-dir {} must be an existing folder: {e}", d.display())))?;
+            let index = a.plans_index.as_deref().map(|i| std::path::absolute(home_relative(i))).transpose();
+            let index = index.map_err(|e| CliError::Root(format!("--plans-index: {e}")))?;
+            Some(cadcraft_mcp::plans::Plans { dir, index })
+        }
+        None => None,
+    };
     let dir = a.root.as_deref().map(home_relative);
     let root = match &dir {
         // Unrestricted: the working folder is only where relative paths and new drawings go.
@@ -30,7 +42,13 @@ pub(crate) fn mcp(a: &McpArgs) -> Result {
                 }
                 std::fs::create_dir_all(dir).map_err(|e| CliError::Root(format!("--root {}: the folder could not be made: {e}", dir.display())))?;
             }
-            let root = if a.read_anywhere { Root::new_reading_anywhere(dir) } else { Root::new(dir) }.map_err(CliError::Root)?;
+            let root = match &plans {
+                // The plans folder is readable, never writable.
+                Some(p) => Root::with_library(dir, a.read_anywhere, &p.dir),
+                None if a.read_anywhere => Root::new_reading_anywhere(dir),
+                None => Root::new(dir),
+            }
+            .map_err(CliError::Root)?;
             // Relative paths are the working folder's.
             std::env::set_current_dir(root.path()).map_err(|e| CliError::Root(format!("--root {}: {e}", root.path().display())))?;
             // The settings folder is outside it: plotter configurations aren't read or written.
@@ -43,6 +61,10 @@ pub(crate) fn mcp(a: &McpArgs) -> Result {
         }
         None => None,
     };
+    if let Some(p) = plans {
+        eprintln!("cadcraft-cli: base plans in {} (read-only{})", p.dir.display(), if root.is_some() { "" } else { " only under --confine" });
+        cadcraft_mcp::plans::configure(p);
+    }
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let folder = dir.filter(|_| root.is_none());

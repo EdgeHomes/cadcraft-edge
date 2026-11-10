@@ -102,6 +102,9 @@ inside it) and saving never replaces a file there.{DROPPED}",
                 s.push_str(DROPPED);
             }
         }
+        if crate::plans::configured() {
+            s.push_str(" The company's base floor plans: list_plans gives each plan's specs and path; answer plan questions from it, and save edits of a plan in the working folder.");
+        }
         if self.compact {
             s.push_str(" More tools: tool_search, then tool_call.");
         }

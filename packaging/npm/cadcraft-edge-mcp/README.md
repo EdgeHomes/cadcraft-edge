@@ -18,23 +18,26 @@ If that fails too, it exits with a message naming the `_npx` cache folder to del
 
 ## LibreChat
 
-Under `mcpServers` in `librechat.yaml`:
+Under `mcpServers` in `librechat.yaml`, with the EdgeHomes LibreChat fork's `fileWorkspace`
+(its `docs/workspaces.md`). LibreChat supplies a private `--root` per user and stages that user's
+chat uploads in it, so the config names no root:
 
 ```yaml
 cadcraft:
   type: stdio
-  command: npx
-  args: ["-y", "cadcraft-edge-mcp", "--compact", "--root", "/app/uploads/cadcraft"]
-  fileInputDir: /app/uploads/cadcraft
+  command: cadcraft-edge-mcp
+  args: [--compact, --plans-dir, /app/plans, --plans-index, /app/plans/index.json]
+  fileWorkspace:
+    root: /app/mcp-workspaces/cadcraft
   serverInstructions: true
   timeout: 120000
   initTimeout: 120000
 ```
 
-**`/app/uploads/cadcraft` must exist before the server connects**: the server stops otherwise.
-
-One root shared by everyone is fine for development; production needs a root per user, or every
-chat can read every other chat's uploads.
+- `/app/mcp-workspaces/cadcraft` must exist (mode 0700, owned by the backend user).
+- `/app/plans` holds the base floor plans (`.dwg`, `.dxf`) and `index.json`
+  (`docs/plans-index.json.example` in the repository); mount it read-only into the container.
+  Every user can open and list them with `list_plans`; nothing is ever written there.
 
 ## Make a drawing
 

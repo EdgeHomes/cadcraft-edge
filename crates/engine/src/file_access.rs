@@ -36,21 +36,33 @@ pub struct Root {
     shown: PathBuf,
     /// Reads may come from anywhere (`--read-anywhere`); writes stay inside the folder.
     read_anywhere: bool,
+    /// A read-only folder reads may also come from (`--plans-dir`), resolved like `resolved`.
+    library: Option<PathBuf>,
 }
 
 impl Root {
     /// The existing folder `dir`; an error names the flag when it is missing or not a folder.
     pub fn new(dir: &Path) -> Result<Arc<Self>, String> {
-        Self::open(dir, false)
+        Self::open(dir, false, None)
     }
 
     /// [`Root::new`] where reads may come from anywhere and only writes are confined to `dir`
     /// (`--read-anywhere`: Claude Desktop, whose chat attachments stay where they are on disk).
     pub fn new_reading_anywhere(dir: &Path) -> Result<Arc<Self>, String> {
-        Self::open(dir, true)
+        Self::open(dir, true, None)
     }
 
-    fn open(dir: &Path, read_anywhere: bool) -> Result<Arc<Self>, String> {
+    /// [`Root::new`] or [`Root::new_reading_anywhere`] that may also read (never write) the
+    /// existing folder `library` (`--plans-dir`: base drawings shared by every user).
+    pub fn with_library(dir: &Path, read_anywhere: bool, library: &Path) -> Result<Arc<Self>, String> {
+        let lib = std::fs::canonicalize(library).map_err(|e| format!("{} must be an existing folder: {e}", library.display()))?;
+        if !lib.is_dir() {
+            return Err(format!("{} is not a folder", library.display()));
+        }
+        Self::open(dir, read_anywhere, Some(lib))
+    }
+
+    fn open(dir: &Path, read_anywhere: bool, library: Option<PathBuf>) -> Result<Arc<Self>, String> {
         if dir.as_os_str().is_empty() {
             return Err("--root needs a folder".into());
         }
@@ -58,7 +70,7 @@ impl Root {
         if !resolved.is_dir() {
             return Err(format!("--root {} is not a folder", dir.display()));
         }
-        Ok(Arc::new(Self { shown: plain(resolved.clone()), resolved, read_anywhere }))
+        Ok(Arc::new(Self { shown: plain(resolved.clone()), resolved, read_anywhere, library }))
     }
 
     /// Whether reads may come from anywhere ([`Root::new_reading_anywhere`]).
@@ -122,9 +134,16 @@ pub fn replace_allowed() -> bool {
     current().is_none()
 }
 
-/// May `path` be read here? Always, without a root in force or with one that reads anywhere.
+/// May `path` be read here? Always, without a root in force or with one that reads anywhere;
+/// else inside the root or its read-only library ([`Root::with_library`]).
 pub fn check_read(path: &Path) -> Result<(), String> {
-    current().filter(|r| !r.read_anywhere).map_or(Ok(()), |r| r.check(path))
+    let Some(r) = current().filter(|r| !r.read_anywhere) else { return Ok(()) };
+    if let Some(lib) = &r.library
+        && resolve(path).is_ok_and(|p| inside(&p, lib))
+    {
+        return Ok(());
+    }
+    r.check(path)
 }
 
 /// Whether reads may come from outside the working folder ([`Root::new_reading_anywhere`]).
@@ -414,6 +433,23 @@ mod tests {
             assert!(check_read(&secret).is_err());
             assert!(!reads_anywhere());
         });
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// `--plans-dir`: a confined root may read the library folder but never write to it.
+    #[test]
+    fn a_library_is_readable_but_never_writable() {
+        let (base, _) = folders("library");
+        let root = Root::with_library(&base.join("root"), false, &base.join("outside")).unwrap();
+        let plan = base.join("outside/secret.dxf");
+        confine(&root, || {
+            assert_eq!(check_read(&plan), Ok(()));
+            assert!(check_read(&base.join("root2/b.dxf")).is_err(), "only the library, not everywhere");
+            assert!(check_write(&plan).is_err(), "the library is read-only");
+            assert!(check_write(&base.join("outside/new.dxf")).is_err());
+            assert_eq!(publish_name(&plan).unwrap(), root.path().join("secret.dxf"), "a saved plan lands in the root");
+        });
+        assert!(Root::with_library(&base.join("root"), false, &base.join("missing")).is_err());
         let _ = std::fs::remove_dir_all(base);
     }
 

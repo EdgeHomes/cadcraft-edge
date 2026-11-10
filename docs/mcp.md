@@ -65,7 +65,7 @@ point, an unknown command) returns a result with `isError: true` and the message
 
 ```sh
 cadcraft-cli mcp --root ~/Documents/CADCraft   # ChatGPT and Claude Desktop (packaging/chatgpt, packaging/mcpb): unrestricted
-cadcraft-cli mcp --compact --confine --root /app/uploads/cadcraft   # LibreChat (npm: cadcraft-edge-mcp)
+cadcraft-cli mcp --compact --confine --root <per-user dir>   # LibreChat (npm: cadcraft-edge-mcp; the fork's fileWorkspace supplies --root)
 cadcraft-cli tools [--compact] [--json]   # the tool list and instructions, for checking a deployment
 ```
 
@@ -102,6 +102,26 @@ cadcraft-cli tools [--compact] [--json]   # the tool list and instructions, for 
   `list_commands`, `render`) plus `tool_search` and `tool_call`. `tool_call` returns exactly what
   the direct tool returns, embedded files included, and refuses to run the meta tools. There is no
   directory-listing tool.
+
+### Base floor plans: `--plans-dir` and `--plans-index`
+
+```sh
+cadcraft-edge-mcp --compact --plans-dir /app/plans --plans-index /app/plans/index.json   # LibreChat adds --root per user
+```
+
+- `--plans-dir DIR` (`CADCRAFT_PLANS_DIR`) is a folder of base drawings (`.dwg`, `.dxf`, in
+  subfolders too) every user's server can open. Under `--confine` or `--read-anywhere` it is
+  read-only: reads are allowed there, writes never are, and a plan saved without a path lands in
+  the working folder. Without either flag nothing is confined, so don't run a shared server that way.
+- `--plans-index FILE` (`CADCRAFT_PLANS_INDEX`, needs `--plans-dir`) is a JSON file
+  `{"plans": [{"id", "name", "file", "sqft", "beds", "baths", "stories", "garage", "width", "depth", ...}]}`
+  with `file` relative to the plans folder; any other fields are passed through. See
+  [`plans-index.json.example`](plans-index.json.example). Both are read at every call, so edits need no restart.
+- `list_plans {name?, min_sqft?, max_sqft?, min_beds?, max_beds?, min_baths?, max_baths?, stories?, min_garage?}`
+  (in the `--compact` core list when configured) returns the matching index entries with their
+  absolute `path`, `unregistered` drawings with no index entry (left out when a spec filter is
+  given), and `warnings` (an entry whose file is missing is marked `missing`). A plan without a
+  field a filter uses doesn't match.
 
 The server instructions tell the model to use `drawing_create` for new drawings and to open an
 attached upload's exact absolute path, edit it, save under a new name and `file_attach` the result,

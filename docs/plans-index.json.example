@@ -1,0 +1,29 @@
+{
+  "plans": [
+    {
+      "id": "aspen",
+      "name": "The Aspen",
+      "file": "aspen.dwg",
+      "sqft": 1850,
+      "beds": 3,
+      "baths": 2,
+      "stories": 1,
+      "garage": 2,
+      "width": 40,
+      "depth": 52,
+      "extra": { "elevations": ["A", "B", "C"], "notes": "Optional fields go here." }
+    },
+    {
+      "id": "oak",
+      "name": "The Oak",
+      "file": "two-story/oak.dxf",
+      "sqft": 2600,
+      "beds": 4,
+      "baths": 2.5,
+      "stories": 2,
+      "garage": 3,
+      "width": 45,
+      "depth": 60
+    }
+  ]
+}

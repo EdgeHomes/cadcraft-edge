@@ -294,6 +294,14 @@ pub(crate) struct McpArgs {
     /// absolute path
     #[arg(long, requires = "root")]
     pub(crate) create_root: bool,
+    /// A read-only folder of base drawings (.dwg, .dxf) the tools may open, listed by list_plans.
+    /// With --confine or --read-anywhere nothing is written there. Not with --connect
+    #[arg(long, value_name = "DIR", env = "CADCRAFT_PLANS_DIR", conflicts_with = "connect")]
+    pub(crate) plans_dir: Option<PathBuf>,
+    /// A JSON file with each plan's specs (sqft, beds, baths…), read at every list_plans call; see
+    /// docs/plans-index.json.example
+    #[arg(long, value_name = "FILE", env = "CADCRAFT_PLANS_INDEX", requires = "plans_dir")]
+    pub(crate) plans_index: Option<PathBuf>,
     /// Offer a short core tool list plus tool_search and tool_call, for chat clients
     #[arg(long)]
     pub(crate) compact: bool,

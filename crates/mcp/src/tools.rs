@@ -53,6 +53,10 @@ pub fn tool_definitions(has_ui: bool) -> Value {
             "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "description": "The file's path, absolute or relative to the working folder"}}, "required": ["path"]}}),
         json!({"name": "cancel", "description": "Press Escape: cancel the running command (or clear the selection).", "inputSchema": {"type": "object", "properties": {}}}),
     ];
+    if crate::plans::configured() {
+        tools.push(json!({"name": "list_plans", "description": "List the company's base floor plans with their specs (id, name, sqft, beds, baths, stories, garage, width, depth…) and absolute `path`, filtered by name and spec ranges. Answer questions about plans from this list without opening drawings; open a plan's `path` only to look at or work on its drawing. Base plans are read-only: save edits under a new name in the working folder. `unregistered` lists drawings in the plans folder without specs; `missing` marks a plan whose file isn't there.",
+            "inputSchema": crate::plans::schema()}));
+    }
     if has_ui {
         tools.push(json!({"name": "screenshot", "description": "Screenshot the CADCraft window (PNG).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}}}));
         tools.push(json!({"name": "ui_inspect", "description": "UI state: panels, canvas rect, view, cursor and snap, performance.", "inputSchema": {"type": "object", "properties": {}}}));
@@ -166,6 +170,7 @@ pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> Result<Value,
             _ => return Err("`open` needs either `path` or `data` (with `name`)".into()),
         },
         "find_files" => crate::files::find(&a),
+        "list_plans" => crate::plans::list(&a),
         "save" => b.call("app.save", a),
         "cancel" => b.call("cmdline.key", json!({"key": "escape"})),
         "screenshot" => b.call("ui.screenshot", a),
